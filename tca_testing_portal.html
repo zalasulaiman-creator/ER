@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TCA MDCAT Portal | Biology Quiz</title>
+    
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Libraries for Confetti & PDF -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+    <style>
+        :root {
+            --primary-bg: #0F172A;
+            --secondary-bg: #1E3A8A;
+            --accent-cyan: #06B6D4;
+            --accent-blue: #3B82F6;
+            --text-main: #FFFFFF;
+            --glass-bg: rgba(255, 255, 255, 0.05);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --correct-color: #10B981;
+            --wrong-color: #EF4444;
+        }
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            background: linear-gradient(135deg, var(--primary-bg) 0%, var(--secondary-bg) 100%);
+            background-attachment: fixed;
+            color: var(--text-main);
+            min-height: 100vh;
+            overflow-x: hidden;
+            user-select: none; /* Anti-copy */
+        }
+
+        /* Particle Background */
+        .particles-container {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 0;
+            overflow: hidden;
+        }
+        .particle {
+            position: absolute;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 50%;
+            animation: float 15s infinite linear;
+        }
+        @keyframes float {
+            0% { transform: translateY(100vh) scale(0); opacity: 0; }
+            50% { opacity: 0.5; }
+            100% { transform: translateY(-10vh) scale(1); opacity: 0; }
+        }
+
+        /* Glassmorphism Classes */
+        .glass-panel {
+            background: var(--glass-bg);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--glass-border);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
+            border-radius: 20px;
+            z-index: 10;
+            position: relative;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: rgba(0,0,0,0.2); }
+        ::-webkit-scrollbar-thumb { background: var(--accent-cyan); border-radius: 4px; }
+
+        /* Option Cards */
+        .option-card {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        .option-card:hover {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: var(--accent-cyan);
+            transform: translateY(-2px);
+        }
+        .option-card.selected {
+            background: rgba(6, 182, 212, 0.15);
+            border-color: var(--accent-cyan);
+            box-shadow: 0 0 15px rgba(6, 182, 212, 0.3);
+        }
+
+        /* Review Colors */
+        .review-correct {
+            background: rgba(16, 185, 129, 0.15) !important;
+            border-color: var(--correct-color) !important;
+        }
+        .review-wrong {
+            background: rgba(239, 68, 68, 0.15) !important;
+            border-color: var(--wrong-color) !important;
+        }
+
+        /* Animations */
+        .fade-in { animation: fadeIn 0.5s ease forwards; }
+        .slide-up { animation: slideUp 0.5s ease forwards; }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Circular Progress */
+        .circular-chart {
+            display: block;
+            margin: 0 auto;
+            max-width: 80%;
+            max-height: 250px;
+        }
+        .circle-bg {
+            fill: none;
+            stroke: rgba(255, 255, 255, 0.1);
+            stroke-width: 3.8;
+        }
+        .circle {
+            fill: none;
+            stroke-width: 2.8;
+            stroke-linecap: round;
+            animation: progress 1s ease-out forwards;
+        }
+        @keyframes progress {
+            0% { stroke-dasharray: 0 100; }
+        }
+        .percentage {
+            fill: #fff;
+            font-family: 'Poppins', sans-serif;
+            font-weight: 700;
+            font-size: 0.5em;
+            text-anchor: middle;
+        }
+
+        /* Interactive Buttons */
+        .btn-primary {
+            background: linear-gradient(90deg, var(--accent-blue), var(--accent-cyan));
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(6, 182, 212, 0.4);
+        }
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(6, 182, 212, 0.6);
+        }
+
+        /* PDF Hidden Template Strategy */
+        .pdf-offscreen {
+            position: absolute;
+            left: -9999px;
+            top: 0;
+            width: 800px; /* Fixed width for A4 printing */
+            background: #ffffff;
+            color: #000000;
+            padding: 40px;
+            font-family: 'Helvetica', 'Arial', sans-serif;
+            z-index: -1;
+        }
+        
+        /* Logo placeholder SVG */
+        .logo-svg { width: 60px; height: 60px; }
+    </style>
+</head>
+<body oncontextmenu="return false;">
+
+    <!-- Background Particles -->
+    <div class="particles-container" id="particles"></div>
+
+    <!-- 1. LOADING SCREEN -->
+    <div id="loading-screen" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#0F172A] transition-opacity duration-500">
+        <svg class="logo-svg text-cyan-400 mb-4 animate-bounce" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
+        </svg>
+        <h1 class="text-3xl font-bold tracking-wider text-white">TCA PORTAL</h1>
+        <p class="text-cyan-400 mt-2 text-sm tracking-widest">INITIALIZING SECURE ENVIRONMENT...</p>
+        <div class="w-48 h-1 bg-gray-800 rounded mt-6 overflow-hidden">
+            <div class="h-full bg-cyan-400 w-0" id="loading-bar"></div>
+        </div>
+    </div>
+
+    <!-- 2. LOGIN / START SCREEN -->
+    <div id="auth-screen" class="min-h-screen flex items-center justify-center p-4 hidden fade-in">
+        <div class="glass-panel w-full max-w-md p-8 slide-up">
+            <div class="text-center mb-8">
+                <div class="flex justify-center mb-4">
+                    <div class="w-16 h-16 rounded-full bg-gradient-to-tr from-blue-600 to-cyan-400 flex items-center justify-center shadow-[0_0_20px_rgba(6,182,212,0.5)]">
+                        <i class="fas fa-graduation-cap text-3xl text-white"></i>
+                    </div>
+                </div>
+                <h1 class="text-2xl font-bold text-white tracking-wide">Tadabbur Coaching Academy</h1>
+                <p class="text-sm text-gray-300 mt-1">Takht Bhai Branch</p>
+                <div class="mt-4 inline-block bg-white/10 px-4 py-1 rounded-full text-xs font-medium text-cyan-300 border border-cyan-500/30">
+                    MDCAT Biology | Endoplasmic Reticulum
+                </div>
+            </div>
+
+            <form id="start-form" class="space-y-5">
+                <div>
+                    <label class="block text-sm font-medium text-gray-300 mb-1">Student Full Name</label>
+                    <input type="text" id="student-name" required class="w-full bg-black/20 border border-gray-600 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400 transition" placeholder="Enter your official name">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-300 mb-1">Father's Name</label>
+                    <input type="text" id="father-name" required class="w-full bg-black/20 border border-gray-600 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400 transition" placeholder="Enter father's name">
+                </div>
+                
+                <div class="p-4 bg-blue-900/30 border border-blue-500/30 rounded-lg text-xs text-gray-300 mb-4">
+                    <p class="mb-1"><i class="fas fa-chalkboard-teacher text-cyan-400 mr-2"></i><strong>Instructor:</strong> Sir Sulaiman Khan Inqelabi</p>
+                    <p><i class="fas fa-shield-alt text-cyan-400 mr-2"></i><strong>Security:</strong> Anti-copy enabled. Auto-submit on timer end.</p>
+                </div>
+
+                <button type="submit" class="btn-primary w-full py-3 rounded-lg font-semibold text-white tracking-wide mt-2">
+                    START SECURE QUIZ <i class="fas fa-arrow-right ml-2"></i>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- 3. QUIZ INTERFACE -->
+    <div id="quiz-screen" class="min-h-screen p-4 md:p-8 hidden flex-col">
+        <!-- Header -->
+        <header class="glass-panel flex flex-wrap justify-between items-center p-4 mb-6">
+            <div class="flex items-center gap-3 mb-2 md:mb-0">
+                <div class="w-10 h-10 rounded-full bg-cyan-500 flex items-center justify-center">
+                    <i class="fas fa-dna text-white"></i>
+                </div>
+                <div>
+                    <h2 class="font-bold text-sm md:text-base">TCA MDCAT Portal</h2>
+                    <p class="text-xs text-gray-400" id="header-student-name">Student Name</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-4">
+                <div class="bg-black/30 px-4 py-2 rounded-lg border border-gray-600 flex items-center">
+                    <i class="far fa-clock text-cyan-400 mr-2"></i>
+                    <span id="timer" class="font-mono font-bold text-lg">30:00</span>
+                </div>
+                <button onclick="confirmSubmit()" class="bg-red-500/20 text-red-400 border border-red-500/50 hover:bg-red-500 hover:text-white px-4 py-2 rounded-lg text-sm font-semibold transition">
+                    Submit Quiz
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Quiz Area -->
+        <div class="flex-grow flex flex-col md:flex-row gap-6">
+            
+            <!-- Left: Question Panel -->
+            <div class="w-full md:w-3/4 glass-panel p-6 md:p-8 flex flex-col slide-up">
+                
+                <!-- Progress -->
+                <div class="mb-6">
+                    <div class="flex justify-between text-sm mb-2">
+                        <span class="text-gray-300">Question <span id="current-q-num" class="font-bold text-cyan-400 text-lg">1</span> of 30</span>
+                        <span class="text-gray-400 text-xs bg-white/10 px-2 py-1 rounded" id="q-status">Unanswered</span>
+                    </div>
+                    <div class="w-full h-1.5 bg-gray-700 rounded-full overflow-hidden">
+                        <div id="progress-bar" class="h-full bg-gradient-to-r from-blue-500 to-cyan-400 transition-all duration-300" style="width: 3.33%"></div>
+                    </div>
+                </div>
+
+                <!-- Question Text -->
+                <div class="mb-8 min-h-[80px]">
+                    <h3 id="question-text" class="text-xl md:text-2xl font-medium leading-relaxed">
+                        Loading question...
+                    </h3>
+                </div>
+
+                <!-- Options -->
+                <div id="options-container" class="space-y-3 mb-8 flex-grow">
+                    <!-- Options injected by JS -->
+                </div>
+
+                <!-- Navigation -->
+                <div class="flex justify-between mt-auto pt-4 border-t border-white/10">
+                    <button onclick="prevQuestion()" id="btn-prev" class="px-5 py-2.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-sm font-medium transition disabled:opacity-30 disabled:cursor-not-allowed">
+                        <i class="fas fa-chevron-left mr-2"></i> Previous
+                    </button>
+                    
+                    <button onclick="nextQuestion()" id="btn-next" class="btn-primary px-8 py-2.5 rounded-lg text-sm font-medium transition">
+                        Next <i class="fas fa-chevron-right ml-2"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Right: Navigator Panel -->
+            <div class="w-full md:w-1/4 glass-panel p-4 slide-up" style="animation-delay: 0.1s;">
+                <h4 class="font-semibold text-center mb-4 text-sm tracking-wider text-gray-300 uppercase">Question Navigator</h4>
+                <div class="grid grid-cols-5 gap-2" id="navigator-grid">
+                    <!-- Nav buttons injected by JS -->
+                </div>
+                
+                <div class="mt-6 pt-4 border-t border-white/10 space-y-2 text-xs">
+                    <div class="flex items-center"><span class="w-3 h-3 rounded bg-cyan-500 mr-2"></span> Attempted</div>
+                    <div class="flex items-center"><span class="w-3 h-3 rounded bg-gray-600 mr-2"></span> Unattempted</div>
+                    <div class="flex items-center"><span class="w-3 h-3 rounded border border-cyan-400 mr-2"></span> Current</div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- 4. RESULTS & REVIEW SCREEN -->
+    <div id="result-screen" class="min-h-screen p-4 md:p-8 hidden">
+        <div class="max-w-4xl mx-auto space-y-6">
+            
+            <!-- Result Dashboard -->
+            <div class="glass-panel p-8 text-center slide-up relative overflow-hidden">
+                <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-cyan-400 to-blue-600"></div>
+                
+                <h1 class="text-3xl font-bold mb-2">Quiz Completed!</h1>
+                <p class="text-gray-300 mb-8" id="result-student-info">Name | Father Name</p>
+
+                <div class="flex flex-col md:flex-row items-center justify-center gap-12 mb-8">
+                    <!-- Chart -->
+                    <div class="w-48 h-48 relative">
+                        <svg viewBox="0 0 36 36" class="circular-chart text-cyan-400">
+                            <path class="circle-bg" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                            <path class="circle" id="score-circle" stroke="currentColor" stroke-dasharray="0, 100" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                            <text x="18" y="20.35" class="percentage" id="score-percentage">0%</text>
+                        </svg>
+                    </div>
+
+                    <!-- Stats -->
+                    <div class="grid grid-cols-2 gap-4 text-left">
+                        <div class="bg-black/20 p-4 rounded-xl border border-white/5">
+                            <div class="text-gray-400 text-xs uppercase tracking-wider">Total Score</div>
+                            <div class="text-2xl font-bold text-white"><span id="stat-score">0</span> / 30</div>
+                        </div>
+                        <div class="bg-black/20 p-4 rounded-xl border border-white/5">
+                            <div class="text-gray-400 text-xs uppercase tracking-wider">Correct</div>
+                            <div class="text-2xl font-bold text-green-400" id="stat-correct">0</div>
+                        </div>
+                        <div class="bg-black/20 p-4 rounded-xl border border-white/5">
+                            <div class="text-gray-400 text-xs uppercase tracking-wider">Incorrect</div>
+                            <div class="text-2xl font-bold text-red-400" id="stat-wrong">0</div>
+                        </div>
+                        <div class="bg-black/20 p-4 rounded-xl border border-white/5">
+                            <div class="text-gray-400 text-xs uppercase tracking-wider">Skipped</div>
+                            <div class="text-2xl font-bold text-gray-400" id="stat-skipped">0</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex justify-center gap-4">
+                    <button onclick="downloadPDF()" id="pdf-download-btn" class="btn-primary px-6 py-3 rounded-lg font-semibold flex items-center">
+                        <i class="fas fa-file-pdf mr-2"></i> Download Official Report & Key
+                    </button>
+                    <button onclick="location.reload()" class="bg-white/10 hover:bg-white/20 border border-white/20 px-6 py-3 rounded-lg font-semibold transition flex items-center">
+                        <i class="fas fa-redo mr-2"></i> Retake Quiz
+                    </button>
+                </div>
+            </div>
+
+            <!-- Detailed Review Section -->
+            <div class="glass-panel p-6 md:p-8 slide-up" style="animation-delay: 0.2s;">
+                <h3 class="text-xl font-bold mb-6 flex items-center border-b border-white/10 pb-4">
+                    <i class="fas fa-clipboard-check text-cyan-400 mr-3"></i> Detailed MCQ Review
+                </h3>
+                <div id="review-container" class="space-y-6">
+                    <!-- Review cards injected here -->
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Hidden Off-screen PDF Template -->
+    <div id="pdf-template" class="pdf-offscreen">
+        <div style="text-align: center; border-bottom: 2px solid #000; padding-bottom: 20px; margin-bottom: 30px;">
+            <h1 style="margin: 0; color: #1E3A8A; font-size: 28px;">TADABBUR COACHING ACADEMY (TCA)</h1>
+            <h3 style="margin: 5px 0; color: #333;">Takht Bhai Branch</h3>
+            <p style="margin: 5px 0; font-size: 14px; color: #666;">Opposite PIrano CNG Takht Bhai | Contact: 03458116581</p>
+        </div>
+        
+        <h2 style="text-align: center; background: #f0f4f8; padding: 10px; border-radius: 5px; color: #333;">MDCAT Biology - Endoplasmic Reticulum</h2>
+        
+        <table style="width: 100%; margin-top: 20px; border-collapse: collapse; color: #000;">
+            <tr>
+                <td style="padding: 10px; border: 1px solid #ddd; width: 25%;"><strong>Student Name:</strong></td>
+                <td style="padding: 10px; border: 1px solid #ddd; width: 25%;" id="pdf-name"></td>
+                <td style="padding: 10px; border: 1px solid #ddd; width: 25%;"><strong>Father's Name:</strong></td>
+                <td style="padding: 10px; border: 1px solid #ddd; width: 25%;" id="pdf-fname"></td>
+            </tr>
+            <tr>
+                <td style="padding: 10px; border: 1px solid #ddd;"><strong>Instructor:</strong></td>
+                <td style="padding: 10px; border: 1px solid #ddd;" colspan="3">Sir Sulaiman Khan Inqelabi</td>
+            </tr>
+        </table>
+
+        <div style="margin-top: 30px; text-align: center;">
+            <h2 style="margin-bottom: 20px; color: #000;">Performance Summary</h2>
+            <table style="width: 80%; margin: 0 auto; border-collapse: collapse; font-size: 18px; color: #000;">
+                <tr>
+                    <td style="padding: 12px; border: 1px solid #ddd; text-align: left;">Total Questions</td>
+                    <td style="padding: 12px; border: 1px solid #ddd; font-weight: bold;">30</td>
+                </tr>
+                <tr>
+                    <td style="padding: 12px; border: 1px solid #ddd; text-align: left;">Correct Answers</td>
+                    <td style="padding: 12px; border: 1px solid #ddd; color: green; font-weight: bold;" id="pdf-correct"></td>
+                </tr>
+                <tr>
+                    <td style="padding: 12px; border: 1px solid #ddd; text-align: left;">Incorrect Answers</td>
+                    <td style="padding: 12px; border: 1px solid #ddd; color: red; font-weight: bold;" id="pdf-wrong"></td>
+                </tr>
+                <tr>
+                    <td style="padding: 12px; border: 1px solid #ddd; text-align: left;">Skipped</td>
+                    <td style="padding: 12px; border: 1px solid #ddd; font-weight: bold;" id="pdf-skipped"></td>
+                </tr>
+                <tr style="background: #1E3A8A; color: white;">
+                    <td style="padding: 15px; border: 1px solid #1E3A8A; text-align: left; font-weight: bold;">Final Score</td>
+                    <td style="padding: 15px; border: 1px solid #1E3A8A; font-weight: bold;" id="pdf-score"></td>
+                </tr>
+            </table>
+        </div>
+
+        <!-- The newly added container for the full MCQ Discussion Key -->
+        <div id="pdf-mcq-review" style="margin-top: 50px;">
+            <!-- Content will be injected dynamically -->
+        </div>
+
+        <div style="margin-top: 50px; text-align: center; color: #666; font-size: 12px; border-top: 1px solid #ddd; padding-top: 20px;">
+            <p>Generated by TCA Secure Online Testing Portal</p>
+            <p>This is a system-generated report and does not require a signature.</p>
+        </div>
+    </div>
+
+    <!-- Modals -->
+    <div id="confirm-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center fade-in">
+        <div class="glass-panel max-w-sm w-full p-6 text-center">
+            <i class="fas fa-exclamation-triangle text-yellow-400 text-4xl mb-4"></i>
+            <h3 class="text-xl font-bold mb-2">Submit Quiz?</h3>
+            <p class="text-gray-300 text-sm mb-6">Are you sure you want to submit? You cannot change your answers after submission.</p>
+            <div class="flex justify-center gap-3">
+                <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-lg bg-gray-700 hover:bg-gray-600 transition text-sm font-semibold">Cancel</button>
+                <button onclick="submitQuiz()" class="px-4 py-2 rounded-lg bg-cyan-500 hover:bg-cyan-600 transition text-sm font-semibold text-white">Yes, Submit</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Application Logic -->
+    <script>
+        // --- Prevent developer tools & right click (Security) ---
+        document.addEventListener('contextmenu', event => event.preventDefault());
+        document.onkeydown = function(e) {
+            if(e.keyCode == 123 || (e.ctrlKey && e.shiftKey && e.keyCode == 'I'.charCodeAt(0)) || (e.ctrlKey && e.shiftKey && e.keyCode == 'C'.charCodeAt(0)) || (e.ctrlKey && e.shiftKey && e.keyCode == 'J'.charCodeAt(0)) || (e.ctrlKey && e.keyCode == 'U'.charCodeAt(0))) {
+                return false;
+            }
+        }
+
+        // --- Particle Background Initialization ---
+        function createParticles() {
+            const container = document.getElementById('particles');
+            for (let i = 0; i < 20; i++) {
+                let particle = document.createElement('div');
+                particle.classList.add('particle');
+                let size = Math.random() * 8 + 2;
+                particle.style.width = size + 'px';
+                particle.style.height = size + 'px';
+                particle.style.left = Math.random() * 100 + 'vw';
+                particle.style.animationDuration = (Math.random() * 15 + 10) + 's';
+                particle.style.animationDelay = (Math.random() * 5) + 's';
+                container.appendChild(particle);
+            }
+        }
+
+        // --- Data: 30 Conceptual MCQs on ER & Ribosomes ---
+        const mcqData = [
+            { q: "Who was the first to observe the ergastoplasm in a cell?", options: ["Porter", "Claude", "Garnier", "Palade"], ans: 2, exp: "Garnier (1897) was the first to observe the ergastoplasm, while Porter later noted the ER in 1945." },
+            { q: "The term 'Endoplasmic Reticulum' was officially coined by:", options: ["Tissieres and Watson", "Garnier", "Claude", "Porter"], ans: 3, exp: "It was named by Porter in 1945 based on its network-like appearance inside the cytoplasm." },
+            { q: "Which of the following cell types completely lack an endoplasmic reticulum?", options: ["Hepatocytes", "Mature Red Blood Cells (RBCs)", "Pancreatic cells", "Spermatocytes"], ans: 1, exp: "Mature RBCs lack an ER, while it is poorly developed in spermatocytes." },
+            { q: "Cells actively involved in fat metabolism, such as adipose and adrenocortical cells, primarily contain:", options: ["Rough Endoplasmic Reticulum", "Smooth Endoplasmic Reticulum", "Both RER and SER equally", "Golgi bodies only"], ans: 1, exp: "SER is abundantly found in cells concerned with lipid and fat metabolism." },
+            { q: "The endoplasmic reticulum is commonly referred to by all of the following names EXCEPT:", options: ["Circulatory system of the cell", "Skeleton system of the cell", "Suicidal bag of the cell", "Transport system of the cell"], ans: 2, exp: "Suicidal bags are lysosomes. ER is known as the circulatory, transport, railroad, and skeleton system of the cell." },
+            { q: "Ribosomes are attached to the outer surface of the Rough Endoplasmic Reticulum via special proteins called:", options: ["Integrins", "Ribophorin I and II", "Porins", "Clathrins"], ans: 1, exp: "Ribophorin I and II are specific receptor proteins that bind ribosomes to the ER membrane." },
+            { q: "Which morphological component of the ER is described as long, flattened, unbranched sac-like cavities arranged parallel in bundles?", options: ["Vesicles", "Tubules", "Cisternae", "Microsomes"], ans: 2, exp: "Cisternae are long, flattened, unbranched cavities often studded with ribosomes." },
+            { q: "Smooth Endoplasmic Reticulum (SER) is predominantly composed of:", options: ["Tubules", "Cisternae", "Vesicles", "Ergastoplasm"], ans: 0, exp: "SER is mainly composed of branched tubules that are free from ribosomes." },
+            { q: "If many ribosomes are attached to the small parallel cisternae of the RER in nerve cells, this specific structure is known as:", options: ["Sarcoplasmic reticulum", "Nissl's bodies", "Microsomes", "Dictyosomes"], ans: 1, exp: "In nerve cells, the ergastoplasm (ribosome-rich RER) is known as Nissl's bodies." },
+            { q: "The sarcoplasmic reticulum found in skeletal and cardiac muscle cells is a specialized form of:", options: ["Rough Endoplasmic Reticulum", "Golgi Apparatus", "Smooth Endoplasmic Reticulum", "Lysosome"], ans: 2, exp: "The SER in muscle cells is known as sarcoplasmic reticulum, which stores Ca<sup>2+</sup>." },
+            { q: "Fragmented elements of the RER obtained during cell homogenization are called:", options: ["Mesosomes", "Microsomes", "Ribosomes", "Liposomes"], ans: 1, exp: "Microsomes are artifacts of cell disruption formed when RER breaks into small fragments." },
+            { q: "According to its origin, the Rough Endoplasmic Reticulum is formed directly from the:", options: ["Plasma membrane", "Smooth Endoplasmic Reticulum", "Nuclear membrane", "Mitochondrial membrane"], ans: 2, exp: "RER is formed from the nuclear membrane, often showing continuity with it." },
+            { q: "The Smooth Endoplasmic Reticulum (SER) is formed from:", options: ["Golgi apparatus", "Rough Endoplasmic Reticulum by loss of ribosomes", "De novo synthesis in cytoplasm", "Nuclear envelope"], ans: 1, exp: "SER is formed from RER when it loses its attached ribosomes." },
+            { q: "Which type of Endoplasmic Reticulum has a structurally more stable form?", options: ["Rough Endoplasmic Reticulum", "Smooth Endoplasmic Reticulum", "Sarcoplasmic Reticulum", "Both are equally stable"], ans: 0, exp: "RER is considered more stable in structure compared to SER." },
+            { q: "The primary function of the Rough Endoplasmic Reticulum is:", options: ["Synthesis of lipids and steroids", "Detoxification of drugs", "Synthesis of proteins destined for secretion", "Storage of calcium ions"], ans: 2, exp: "RER is involved in synthesizing proteins meant for secretion or insertion into membranes." },
+            { q: "Phospholipids, steroids, and oils are synthesized by the:", options: ["Rough Endoplasmic Reticulum", "Smooth Endoplasmic Reticulum", "Ribosomes", "Nucleolus"], ans: 1, exp: "Lipid synthesis is a key function of the Smooth Endoplasmic Reticulum." },
+            { q: "During which phase of cell division do fragmented elements of the disintegrated nuclear membrane and ER form the new nuclear membrane?", options: ["Prophase", "Metaphase", "Anaphase", "Telophase"], ans: 3, exp: "During telophase, ER elements arrange around chromosomes to rebuild the nuclear envelope." },
+            { q: "The conduction of excitation signals and regulation of Ca<sup>2+</sup> levels in muscle cells is the function of:", options: ["Ergastoplasm", "Sarcoplasmic reticulum", "Mitochondria", "Nissl's bodies"], ans: 1, exp: "Sarcoplasmic reticulum (specialized SER) stores and releases Ca<sup>2+</sup> crucial for muscle contraction." },
+            { q: "Detoxification of drugs, pollutants, and steroids, particularly in liver cells, is carried out by:", options: ["Lysosomes", "Golgi apparatus", "Smooth Endoplasmic Reticulum", "Rough Endoplasmic Reticulum"], ans: 2, exp: "SER plays a major role in detoxifying harmful chemicals in the liver." },
+            { q: "In plant cells, the endoplasmic reticulum contributes to the formation of the:", options: ["Cell wall only", "Cell plate and vacuoles", "Chloroplasts", "Spindle fibers"], ans: 1, exp: "The ER in plant cells contributes to cell-plate formation during cytokinesis and the formation of vacuoles." },
+            { q: "All membranous organelles are thought to originate directly or indirectly from the ER EXCEPT:", options: ["Golgi apparatus", "Lysosomes", "Mitochondria and plastids", "Nuclear envelope"], ans: 2, exp: "Mitochondria and plastids (chloroplasts) are semi-autonomous and do not originate from the ER." },
+            { q: "The term 'ribosome' was coined by:", options: ["Claude in 1943", "Palade in 1955", "Tissieres in 1958", "Watson in 1958"], ans: 1, exp: "Palade coined the term 'ribosome' in 1955." },
+            { q: "Structurally, ribosomes are best described as:", options: ["Single membrane-bound organelles", "Double membrane-bound organelles", "Membraneless organelles made of ribonucleoprotein", "Carbohydrate granules"], ans: 2, exp: "Ribosomes are small, dense, membraneless organelles composed of RNA and proteins (ribonucleoprotein)." },
+            { q: "Etymologically, 'Ribo' in ribosome refers to:", options: ["Ribose sugar", "Ribonucleic acid", "Rigid body", "Round shape"], ans: 0, exp: "Ribo stands for ribose sugar, and 'some' means body." },
+            { q: "Cells actively engaged in protein synthesis, such as pancreatic cells, plasma cells, and goblet cells, abundantly contain:", options: ["Smooth Endoplasmic Reticulum", "Rough Endoplasmic Reticulum", "Lipid droplets", "Food vacuoles"], ans: 1, exp: "Due to their high protein secretion needs, these cells are rich in RER." },
+            { q: "The ER divides the intracellular space into two distinct compartments known as:", options: ["Cytosolic and nuclear", "Luminal and extraluminal", "Ectoplasmic and endoplasmic", "Cis and trans faces"], ans: 1, exp: "The compartments are luminal (inside ER) and extraluminal (surrounding cytoplasm)." },
+            { q: "Which ER components are droplet-like or oval membrane-bound vacuolar structures that range in diameter from 25 to 500 nm?", options: ["Cisternae", "Tubules", "Vesicles", "Microsomes"], ans: 2, exp: "Vesicles are the droplet-like structures often formed by budding off from the RER." },
+            { q: "Which of the following contains BOTH RER and SER in significant amounts?", options: ["Adipose cells", "Plasma cells", "Hepatocytes (liver cells)", "Mature RBCs"], ans: 2, exp: "Hepatocytes perform both massive protein synthesis (RER) and detoxification/lipid metabolism (SER)." },
+            { q: "According to the notes, the removal of lactic acid from muscle cells is:", options: ["A direct function of the Sarcoplasmic Reticulum", "A direct function of the Rough ER", "Primarily a function of metabolic pathways, not directly the SR", "Done by lysosomes"], ans: 2, exp: "The note clearly specifies that lactic acid removal is a metabolic pathway function, not directly the SR." },
+            { q: "Common names for Ribosomes include:", options: ["Powerhouse of the cell", "Protein factory and Workbench of protein synthesis", "Director of the cell", "Traffic police of the cell"], ans: 1, exp: "Ribosomes are commonly known as the protein factory or the workbench of protein synthesis." }
+        ];
+
+        // --- App State ---
+        let studentName = "";
+        let fatherName = "";
+        let currentQ = 0;
+        let answers = new Array(30).fill(null);
+        let timeRemaining = 30 * 60; // 30 minutes in seconds
+        let timerInterval;
+
+        // --- Init ---
+        window.onload = () => {
+            createParticles();
+            let width = 0;
+            const loader = setInterval(() => {
+                width += 5;
+                document.getElementById('loading-bar').style.width = width + '%';
+                if(width >= 100) {
+                    clearInterval(loader);
+                    setTimeout(() => {
+                        document.getElementById('loading-screen').classList.add('opacity-0');
+                        setTimeout(() => {
+                            document.getElementById('loading-screen').style.display = 'none';
+                            document.getElementById('auth-screen').style.display = 'flex';
+                        }, 500);
+                    }, 300);
+                }
+            }, 30);
+        };
+
+        // --- Start Quiz Form ---
+        document.getElementById('start-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            studentName = document.getElementById('student-name').value.trim();
+            fatherName = document.getElementById('father-name').value.trim();
+            
+            if(studentName && fatherName) {
+                document.getElementById('auth-screen').style.display = 'none';
+                document.getElementById('quiz-screen').style.display = 'flex';
+                document.getElementById('header-student-name').innerText = studentName;
+                
+                buildNavigator();
+                loadQuestion(0);
+                startTimer();
+            }
+        });
+
+        // --- Timer Logic ---
+        function startTimer() {
+            const timerEl = document.getElementById('timer');
+            timerInterval = setInterval(() => {
+                timeRemaining--;
+                let m = Math.floor(timeRemaining / 60);
+                let s = timeRemaining % 60;
+                timerEl.innerText = `${m < 10 ? '0':''}${m}:${s < 10 ? '0':''}${s}`;
+                
+                if(timeRemaining <= 300) {
+                    timerEl.classList.remove('text-cyan-400');
+                    timerEl.classList.add('text-red-500', 'animate-pulse');
+                }
+                
+                if(timeRemaining <= 0) {
+                    clearInterval(timerInterval);
+                    submitQuiz();
+                }
+            }, 1000);
+        }
+
+        // --- Quiz Core Logic ---
+        function buildNavigator() {
+            const grid = document.getElementById('navigator-grid');
+            grid.innerHTML = '';
+            for(let i=0; i<30; i++) {
+                let btn = document.createElement('button');
+                btn.className = `w-full aspect-square rounded text-xs font-bold transition flex items-center justify-center border border-white/10 bg-black/30 hover:bg-white/10 nav-btn-${i}`;
+                btn.innerText = i + 1;
+                btn.onclick = () => loadQuestion(i);
+                grid.appendChild(btn);
+            }
+            updateNavigatorUI();
+        }
+
+        function updateNavigatorUI() {
+            for(let i=0; i<30; i++) {
+                let btn = document.querySelector(`.nav-btn-${i}`);
+                btn.className = `w-full aspect-square rounded text-xs font-bold transition flex items-center justify-center nav-btn-${i} `;
+                
+                if(i === currentQ) {
+                    btn.className += "border-2 border-cyan-400 bg-cyan-900/50 text-white shadow-[0_0_10px_rgba(6,182,212,0.5)]";
+                } else if(answers[i] !== null) {
+                    btn.className += "bg-cyan-500 text-white border-cyan-400";
+                } else {
+                    btn.className += "bg-black/30 border-white/10 text-gray-400 hover:bg-white/10";
+                }
+            }
+        }
+
+        function loadQuestion(index) {
+            currentQ = index;
+            const qData = mcqData[currentQ];
+            
+            document.getElementById('current-q-num').innerText = currentQ + 1;
+            document.getElementById('progress-bar').style.width = `${((currentQ + 1) / 30) * 100}%`;
+            
+            let statusBadge = document.getElementById('q-status');
+            if(answers[currentQ] !== null) {
+                statusBadge.innerText = "Attempted";
+                statusBadge.className = "text-xs px-2 py-1 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30";
+            } else {
+                statusBadge.innerText = "Unanswered";
+                statusBadge.className = "text-xs px-2 py-1 rounded bg-white/10 text-gray-400";
+            }
+
+            document.getElementById('question-text').innerHTML = `${currentQ + 1}. ${qData.q}`;
+            
+            const optionsContainer = document.getElementById('options-container');
+            optionsContainer.innerHTML = '';
+            const labels = ['A', 'B', 'C', 'D'];
+            
+            qData.options.forEach((opt, i) => {
+                let isSelected = answers[currentQ] === i;
+                let optDiv = document.createElement('div');
+                optDiv.className = `option-card p-4 rounded-xl flex items-center gap-4 ${isSelected ? 'selected' : ''}`;
+                optDiv.onclick = () => selectOption(i);
+                
+                let letterDiv = document.createElement('div');
+                letterDiv.className = `w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm shrink-0 transition ${isSelected ? 'bg-cyan-500 text-white' : 'bg-white/10 text-gray-300'}`;
+                letterDiv.innerText = labels[i];
+                
+                let textDiv = document.createElement('div');
+                textDiv.className = "text-sm md:text-base";
+                textDiv.innerHTML = opt; 
+                
+                optDiv.appendChild(letterDiv);
+                optDiv.appendChild(textDiv);
+                optionsContainer.appendChild(optDiv);
+            });
+
+            document.getElementById('btn-prev').disabled = currentQ === 0;
+            if(currentQ === 29) {
+                document.getElementById('btn-next').innerHTML = `Finish <i class="fas fa-check ml-2"></i>`;
+                document.getElementById('btn-next').classList.add('from-green-500', 'to-emerald-400');
+            } else {
+                document.getElementById('btn-next').innerHTML = `Next <i class="fas fa-chevron-right ml-2"></i>`;
+                document.getElementById('btn-next').classList.remove('from-green-500', 'to-emerald-400');
+            }
+            updateNavigatorUI();
+        }
+
+        function selectOption(optIndex) {
+            answers[currentQ] = optIndex;
+            loadQuestion(currentQ); 
+        }
+
+        function nextQuestion() {
+            if(currentQ < 29) loadQuestion(currentQ + 1);
+            else confirmSubmit();
+        }
+
+        function prevQuestion() {
+            if(currentQ > 0) loadQuestion(currentQ - 1);
+        }
+
+        function confirmSubmit() {
+            document.getElementById('confirm-modal').classList.remove('hidden');
+        }
+        function closeConfirmModal() {
+            document.getElementById('confirm-modal').classList.add('hidden');
+        }
+
+        function submitQuiz() {
+            clearInterval(timerInterval);
+            closeConfirmModal();
+            
+            document.getElementById('quiz-screen').style.display = 'none';
+            document.getElementById('result-screen').style.display = 'block';
+            
+            calculateResults();
+            buildReviewSection();
+            buildPDFReviewSection(); // Generates data for PDF
+            
+            let correctCount = answers.filter((ans, i) => ans === mcqData[i].ans).length;
+            if(correctCount > 15) {
+                confetti({
+                    particleCount: 150,
+                    spread: 70,
+                    origin: { y: 0.6 },
+                    colors: ['#06B6D4', '#3B82F6', '#FFFFFF']
+                });
+            }
+        }
+
+        function calculateResults() {
+            let correct = 0;
+            let wrong = 0;
+            let skipped = 0;
+
+            answers.forEach((ans, i) => {
+                if(ans === null) skipped++;
+                else if(ans === mcqData[i].ans) correct++;
+                else wrong++;
+            });
+
+            let percentage = Math.round((correct / 30) * 100);
+
+            document.getElementById('result-student-info').innerText = `${studentName} | D/S of ${fatherName}`;
+            document.getElementById('stat-score').innerText = correct;
+            document.getElementById('stat-correct').innerText = correct;
+            document.getElementById('stat-wrong').innerText = wrong;
+            document.getElementById('stat-skipped').innerText = skipped;
+            
+            document.getElementById('score-percentage').innerText = `${percentage}%`;
+            document.getElementById('score-circle').style.strokeDasharray = `${percentage}, 100`;
+
+            // Prepare PDF Summary Data
+            document.getElementById('pdf-name').innerText = studentName;
+            document.getElementById('pdf-fname').innerText = fatherName;
+            document.getElementById('pdf-correct').innerText = correct;
+            document.getElementById('pdf-wrong').innerText = wrong;
+            document.getElementById('pdf-skipped').innerText = skipped;
+            document.getElementById('pdf-score').innerText = `${correct} / 30 (${percentage}%)`;
+        }
+
+        // --- Frontend UI Web Review ---
+        function buildReviewSection() {
+            const container = document.getElementById('review-container');
+            container.innerHTML = '';
+            const labels = ['A', 'B', 'C', 'D'];
+
+            mcqData.forEach((data, i) => {
+                let card = document.createElement('div');
+                card.className = "bg-black/30 border border-white/5 p-5 md:p-6 rounded-xl";
+
+                let qHeader = document.createElement('div');
+                qHeader.className = "flex justify-between items-start mb-4";
+                qHeader.innerHTML = `
+                    <h4 class="font-medium text-base md:text-lg leading-relaxed pr-4">Q${i+1}. ${data.q}</h4>
+                    ${answers[i] === data.ans 
+                        ? `<span class="bg-green-500/20 text-green-400 border border-green-500/30 px-3 py-1 rounded text-xs font-bold shrink-0">Correct</span>`
+                        : (answers[i] === null ? `<span class="bg-gray-500/20 text-gray-400 border border-gray-500/30 px-3 py-1 rounded text-xs font-bold shrink-0">Skipped</span>`
+                        : `<span class="bg-red-500/20 text-red-400 border border-red-500/30 px-3 py-1 rounded text-xs font-bold shrink-0">Incorrect</span>`)}
+                `;
+                card.appendChild(qHeader);
+
+                let optionsDiv = document.createElement('div');
+                optionsDiv.className = "space-y-2 mb-4 pl-0 md:pl-4";
+                
+                data.options.forEach((opt, optIdx) => {
+                    let isCorrectOpt = optIdx === data.ans;
+                    let isUserOpt = optIdx === answers[i];
+                    
+                    let styleClass = "bg-white/5 border border-white/5 text-gray-300";
+                    let icon = "";
+
+                    if(isCorrectOpt) {
+                        styleClass = "review-correct text-green-300";
+                        icon = `<i class="fas fa-check-circle text-green-400 ml-auto"></i>`;
+                    } else if (isUserOpt && !isCorrectOpt) {
+                        styleClass = "review-wrong text-red-300";
+                        icon = `<i class="fas fa-times-circle text-red-400 ml-auto"></i>`;
+                    }
+
+                    let optRow = document.createElement('div');
+                    optRow.className = `p-3 rounded-lg flex items-center gap-3 text-sm transition ${styleClass}`;
+                    optRow.innerHTML = `
+                        <span class="font-bold opacity-70 w-5">${labels[optIdx]}.</span>
+                        <span>${opt}</span>
+                        ${icon}
+                    `;
+                    optionsDiv.appendChild(optRow);
+                });
+                card.appendChild(optionsDiv);
+
+                let expDiv = document.createElement('div');
+                expDiv.className = "mt-4 p-4 bg-blue-900/20 border border-blue-500/20 rounded-lg";
+                expDiv.innerHTML = `
+                    <p class="text-xs text-cyan-400 font-bold mb-1 uppercase tracking-wider"><i class="fas fa-lightbulb mr-1"></i> Explanation</p>
+                    <p class="text-sm text-gray-300">${data.exp}</p>
+                `;
+                card.appendChild(expDiv);
+                container.appendChild(card);
+            });
+        }
+
+        // --- PDF specific HTML Generation ---
+        function buildPDFReviewSection() {
+            const container = document.getElementById('pdf-mcq-review');
+            const labels = ['A', 'B', 'C', 'D'];
+            
+            let html = `<h2 style="text-align:center; color: #1E3A8A; border-bottom: 2px solid #ccc; padding-bottom: 10px;">Detailed MCQ Discussion & Key</h2>`;
+            
+            mcqData.forEach((data, i) => {
+                let stuAns = answers[i];
+                let isCorrect = stuAns === data.ans;
+                let statusText = isCorrect ? '<span style="color: green;">Correct</span>' : (stuAns === null ? '<span style="color: gray;">Skipped</span>' : '<span style="color: red;">Incorrect</span>');
+
+                html += `<div style="margin-bottom: 25px; padding: 15px; border: 1px solid #ddd; border-radius: 8px; page-break-inside: avoid;">`;
+                html += `<h4 style="margin: 0 0 10px 0; color: #333; font-size: 16px;">Q${i+1}. ${data.q}</h4>`;
+                html += `<p style="margin: 0 0 10px 0; font-size: 14px; font-weight: bold;">Attempt Status: ${statusText}</p>`;
+                
+                html += `<table style="width: 100%; border-collapse: collapse; font-size: 14px; margin-bottom: 15px;">`;
+                data.options.forEach((opt, optIdx) => {
+                    let bg = "transparent";
+                    let icon = "";
+                    if (optIdx === data.ans) {
+                        bg = "#e6ffe6"; // Light green for correct
+                        icon = "✔️";
+                    } else if (optIdx === stuAns && !isCorrect) {
+                        bg = "#ffe6e6"; // Light red for wrong selected
+                        icon = "❌";
+                    }
+                    html += `<tr>
+                                <td style="padding: 8px; border: 1px solid #eee; background-color: ${bg}; width: 30px; text-align: center; font-weight: bold;">${labels[optIdx]}</td>
+                                <td style="padding: 8px; border: 1px solid #eee; background-color: ${bg}; color: #333;">${opt} <span style="float:right">${icon}</span></td>
+                             </tr>`;
+                });
+                html += `</table>`;
+
+                html += `<div style="padding: 10px; background-color: #f0f8ff; border-left: 4px solid #06B6D4; font-size: 14px; color: #444;">
+                            <strong>Discussion/Key:</strong> ${data.exp}
+                         </div>`;
+                html += `</div>`;
+            });
+            
+            container.innerHTML = html;
+        }
+
+        // --- PDF Download Execution ---
+        function downloadPDF() {
+            const btn = document.getElementById('pdf-download-btn');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = `<i class="fas fa-spinner fa-spin mr-2"></i> Generating Full PDF...`;
+            btn.disabled = true;
+
+            const element = document.getElementById('pdf-template');
+
+            const opt = {
+                margin:       10,
+                filename:     `TCA_Report_${studentName.replace(/\s+/g, '_')}.pdf`,
+                image:        { type: 'jpeg', quality: 0.98 },
+                html2canvas:  { scale: 2, useCORS: true, logging: false },
+                jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+
+            html2pdf().set(opt).from(element).save().then(() => {
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+            }).catch(err => {
+                console.error("PDF Generation Error: ", err);
+                alert("An error occurred while generating the PDF. Please try again.");
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+            });
+        }
+    </script>
+</body>
+</html>
